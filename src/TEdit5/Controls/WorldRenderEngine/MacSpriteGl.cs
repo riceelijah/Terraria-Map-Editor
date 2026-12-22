@@ -47,6 +47,7 @@ internal sealed unsafe class MacSpriteGl
     public nint GetProcAddress(string name) => name switch
     {
         "glShaderSource" => (nint)(delegate* unmanaged<int, int, nint*, int*, void>)&ShaderSource,
+        "glBindTexture" => (nint)(delegate* unmanaged<int, int, void>)&BindTexture,
         "glBindBuffer" => (nint)(delegate* unmanaged<int, int, void>)&BindBuffer,
         "glVertexAttribPointer" => (nint)(delegate* unmanaged<int, int, int, byte, int, nint, void>)&VertexAttribPointer,
         "glDrawElements" => (nint)(delegate* unmanaged<int, int, int, nint, void>)&DrawElements,
@@ -86,6 +87,16 @@ internal sealed unsafe class MacSpriteGl
                 : Marshal.PtrToStringUTF8(*strings, *lengths)!;
             gl.ShaderSourceString(shader, CoreShader(source));
         }
+        catch (Exception error) { self._failure = error; }
+    }
+
+    // MonoGame gives a disposed texture the name -1 and may still bind it from a stale slot.
+    // Core GL rejects names it never generated, so unbind the slot instead.
+    [UnmanagedCallersOnly]
+    private static void BindTexture(int target, int texture)
+    {
+        if (_current is not { } self) return;
+        try { self._gl.BindTexture(target, texture == -1 ? 0 : texture); }
         catch (Exception error) { self._failure = error; }
     }
 

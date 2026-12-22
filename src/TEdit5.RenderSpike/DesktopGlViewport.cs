@@ -58,9 +58,14 @@ internal sealed class DesktopGlViewport(Scene scene, bool split, string? images,
         batch.Draw(target, Vector2.Zero, Color.White);
         batch.End();
         using var invert = TEdit.View.WorldRenderXna.LoadEffect(device, "InvertEffect.mgfxo");
+        // A disposed texture left in a slot must not raise a GL error, which RenderFrame would throw.
+        var stale = new Texture2D(device, 1, 1);
+        device.Textures[1] = stale;
+        stale.Dispose();
         batch.Begin(effect: invert);
         batch.Draw(target, new Vector2(8, 0), Color.White);
         batch.End();
+        device.Textures[1] = null;
         var pixel = System.Runtime.InteropServices.Marshal.AllocHGlobal(4);
         try
         {
