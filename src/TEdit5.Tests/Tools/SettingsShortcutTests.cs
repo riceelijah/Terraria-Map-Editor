@@ -20,6 +20,9 @@ namespace TEdit5.Tests.Tools;
 
 public class SettingsShortcutTests
 {
+    private static KeyGesture? MenuKeys(string keys) =>
+        ShortcutGesture.Parse(keys).ForPlatform(OperatingSystem.IsMacOS()).Keyboard;
+
     private static ShortcutDefinition Command(string id) =>
         ShortcutBindings.Definitions.Single(action => action.Id == id);
 
@@ -135,12 +138,12 @@ public class SettingsShortcutTests
             var settings = new SettingsViewModel(model.Preferences, MainWindow.Languages());
             var action = Command("file.save");
             settings.Shortcuts.Remove(action, KeyGesture.Parse("Ctrl+S"));
-            await Assert.That(save.InputGesture).IsEqualTo(KeyGesture.Parse("Ctrl+S"));
+            await Assert.That(save.InputGesture).IsEqualTo(MenuKeys("Ctrl+S"));
             await Assert.That(settings.Apply(model)).IsTrue();
             await Assert.That(save.InputGesture).IsNull();
             await Assert.That(settings.Shortcuts.Add(action, KeyGesture.Parse("Ctrl+Alt+S"))).IsNull();
             await Assert.That(settings.Apply(model)).IsTrue();
-            await Assert.That(save.InputGesture).IsEqualTo(KeyGesture.Parse("Ctrl+Alt+S"));
+            await Assert.That(save.InputGesture).IsEqualTo(MenuKeys("Ctrl+Alt+S"));
         }
         finally { window.Close(); }
     }
@@ -227,6 +230,65 @@ public class SettingsShortcutTests
             new FuncDataTemplate<DocumentViewModel>((_, _) => new Border { Background = Avalonia.Media.Brushes.Transparent });
         window.Show();
         return (window, doc, tools);
+    }
+
+    [Test]
+    [Arguments("Ctrl+Z", "Meta+Z")]
+    [Arguments("Ctrl+Shift+Alt+S", "Meta+Shift+Alt+S")]
+    [Arguments("Ctrl+LeftClick", "Meta+LeftClick")]
+    // quit, hide, and gestures without Ctrl or already using Cmd stay as they are
+    [Arguments("Ctrl+Q", "Ctrl+Q")]
+    [Arguments("Ctrl+Shift+H", "Ctrl+Shift+H")]
+    [Arguments("Meta+K", "Meta+K")]
+    [Arguments("Shift+Up", "Shift+Up")]
+    public async Task CommandReplacesControlOnlyOnMac(string keys, string mac)
+    {
+        await Assert.That(ShortcutGesture.Parse(keys).ForPlatform(true)).IsEqualTo(ShortcutGesture.Parse(mac));
+        await Assert.That(ShortcutGesture.Parse(keys).ForPlatform(false)).IsEqualTo(ShortcutGesture.Parse(keys));
+    }
+
+    [Test]
+    public async Task CommandClickConstrainsOnlyOnMacAndCustomClicksWin()
+    {
+        var click = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other, 0, 0, 0, 0, default);
+        KeyModifiers Resolve(bool mac, KeyModifiers held, EditorPreferences? preferences = null)
+        {
+            var bindings = new EditorPointerBindings(mac);
+            bindings.Reload(preferences ?? new EditorPreferences());
+            return bindings.Resolve(click, held, "Brush").Modifiers;
+        }
+        await Assert.That(Resolve(true, KeyModifiers.Meta)).IsEqualTo(KeyModifiers.Control);
+        await Assert.That(Resolve(true, KeyModifiers.Control)).IsEqualTo(KeyModifiers.Control);
+        await Assert.That(Resolve(false, KeyModifiers.Meta)).IsEqualTo(KeyModifiers.None);
+        var custom = new EditorPreferences { Shortcuts = { ["editor.draw.line"] = ["Meta+LeftClick"] } };
+        await Assert.That(Resolve(true, KeyModifiers.Meta, custom)).IsEqualTo(KeyModifiers.Shift);
+    }
+
+    [Test, TestExecutor<HeadlessExecutor>]
+    public async Task CommandShortcutsRunOnMacAndCustomShortcutsWin()
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+        var (window, doc, tools) = CreateWindow();
+        try
+        {
+            Press(window, Key.A, KeyModifiers.Meta);
+            await Assert.That(doc.Selection.IsActive).IsTrue();
+            Press(window, Key.Z, KeyModifiers.Meta);
+            await Assert.That(doc.Selection.IsActive).IsFalse();
+            Press(window, Key.Z, KeyModifiers.Meta | KeyModifiers.Shift);
+            await Assert.That(doc.Selection.IsActive).IsTrue();
+            Press(window, Key.D, KeyModifiers.Control);
+            await Assert.That(doc.Selection.IsActive).IsFalse();
+
+            var model = (MainWindowViewModel)window.DataContext!;
+            var settings = new SettingsViewModel(model.Preferences, MainWindow.Languages());
+            settings.Shortcuts.Add(Command("tool.pencil"), KeyGesture.Parse("Meta+A"));
+            await Assert.That(settings.Apply(model)).IsTrue();
+            Press(window, Key.A, KeyModifiers.Meta);
+            await Assert.That(tools.ActiveToolName).IsEqualTo("Pencil");
+            await Assert.That(doc.Selection.IsActive).IsFalse();
+        }
+        finally { window.Close(); }
     }
 
     [Test, TestExecutor<HeadlessExecutor>]

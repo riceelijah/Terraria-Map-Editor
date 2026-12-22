@@ -119,7 +119,9 @@ public partial class SpriteSheetEditorWindow : Window
 
     private void WheelZoom(object? sender, PointerWheelEventArgs e)
     {
-        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) || Sheet.Source == null || e.Delta.Y == 0) return;
+        bool zoom = e.KeyModifiers.HasFlag(KeyModifiers.Control)
+            || OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+        if (!zoom || Sheet.Source == null || e.Delta.Y == 0) return;
         Zoom(e.Delta.Y > 0 ? _zoom * 1.5 : _zoom / 1.5);
         e.Handled = true;
     }

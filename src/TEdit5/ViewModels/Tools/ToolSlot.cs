@@ -29,7 +29,7 @@ public sealed record ToolSlot(string Name, string Title, IMouseTool? Tool)
             var shortcut = ShortcutBindings.GetBindings(preferences, action).FirstOrDefault();
             return new(name, label, tools.FirstOrDefault(t => ToolName(t) == name))
             {
-                ToolTip = shortcut == null ? label : $"{label} ({shortcut})"
+                ToolTip = shortcut == null ? label : $"{label} ({shortcut.Display(ShortcutGesture.IsMac)})"
             };
         }
 

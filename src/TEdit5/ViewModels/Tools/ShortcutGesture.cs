@@ -31,6 +31,21 @@ public sealed record ShortcutGesture
 
     public bool Matches(KeyEventArgs args) => Keyboard?.Matches(args) == true;
 
+    internal static bool IsMac { get; } = OperatingSystem.IsMacOS();
+
+    /// <summary>The same gesture with Cmd in place of Ctrl on a Mac, or this gesture unchanged elsewhere.</summary>
+    internal ShortcutGesture ForPlatform(bool mac)
+    {
+        // Cmd+Q and Cmd+H belong to macOS (quit and hide), so those two stay on Ctrl
+        if (!mac || Keyboard?.Key is Key.Q or Key.H || !Modifiers.HasFlag(KeyModifiers.Control)
+            || Modifiers.HasFlag(KeyModifiers.Meta)) return this;
+        var modifiers = Modifiers & ~KeyModifiers.Control | KeyModifiers.Meta;
+        return Keyboard is { } keys ? new(new KeyGesture(keys.Key, modifiers)) : new(Pointer, modifiers);
+    }
+
+    /// <summary>The text shown to the user. Saved shortcuts use Serialize instead.</summary>
+    internal string Display(bool mac) => mac ? ForPlatform(mac).ToString().Replace("Meta", "Cmd") : ToString();
+
     internal bool IsValid => Keyboard == null || ShortcutBindings.IsValid(Keyboard);
 
     public static ShortcutGesture? FromWheel(double deltaY, KeyModifiers modifiers) =>

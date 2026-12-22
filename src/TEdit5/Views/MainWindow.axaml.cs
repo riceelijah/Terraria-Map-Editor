@@ -215,7 +215,7 @@ public partial class MainWindow : Window
                 _shortcutBindings.Add(() =>
                 {
                     var gestures = ShortcutBindings.GetBindings(Model.Preferences, key);
-                    if (item != null) item.InputGesture = gestures.Select(g => g.Keyboard).FirstOrDefault(g => g != null);
+                    if (item != null) item.InputGesture = gestures.Select(g => g.ForPlatform(ShortcutGesture.IsMac).Keyboard).FirstOrDefault(g => g != null);
                     foreach (var gesture in gestures) _keys.Add((gesture, key, run, enabled));
                 });
             }

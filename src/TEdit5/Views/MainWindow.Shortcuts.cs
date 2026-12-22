@@ -71,6 +71,10 @@ public partial class MainWindow
             _keys.Add((gesture, "file.reload", () => OpenPathAsync(_current!.FilePath!),
                 () => Model.CanEdit && _current?.FilePath is { Length: > 0 }));
 
+        // Cmd+Shift+Z is the usual redo on a Mac. It goes last so a custom shortcut on those keys wins.
+        if (ShortcutGesture.IsMac && _keys.Find(entry => entry.Id == "edit.redo") is { Run: not null } redo)
+            _keys.Add((ShortcutGesture.Parse("Ctrl+Shift+Z"), redo.Id, redo.Run, redo.Enabled));
+
         foreach (var definition in ShortcutBindings.Definitions)
         {
             if (!definition.IsEditorGesture) continue;
@@ -129,9 +133,11 @@ public partial class MainWindow
         base.OnKeyDown(e);
         if (e.Handled || DataContext is not MainWindowViewModel { IsIdle: true } || e.Source is TextBox ||
             (e.Source as Visual)?.FindAncestorOfType<TextBox>() != null) return;
+        // exact shortcuts win over the Cmd version of a Ctrl shortcut
+        foreach (var mac in ShortcutGesture.IsMac ? new[] { false, true } : [false])
         foreach (var (gesture, id, run, enabled) in _keys)
         {
-            if (!gesture.Matches(e) || !enabled()) continue;
+            if (!gesture.ForPlatform(mac).Matches(e) || !enabled()) continue;
             e.Handled = true;
             DispatchShortcut(gesture, id, run);
             return;
@@ -193,6 +199,8 @@ public partial class MainWindow
 
     private void ShortcutKeyUp(object? sender, KeyEventArgs e)
     {
+        // macOS sends no key-up for a letter released while Cmd is down, so letting go of Cmd ends the hold
+        if (ShortcutGesture.IsMac && e.Key is Key.LWin or Key.RWin) EndHolds();
         if (_panHold?.Keyboard?.Key == e.Key) _panHold = null;
         if (_pickerHold?.Keyboard?.Key == e.Key) EndPicker();
     }

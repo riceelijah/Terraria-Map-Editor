@@ -91,7 +91,7 @@ internal sealed class InputCaptureRow : Grid
                 Orientation = Orientation.Horizontal, Spacing = 4,
                 Children =
                 {
-                    new TextBlock { Text = gesture.ToString(), VerticalAlignment = VerticalAlignment.Center, FontSize = 11 },
+                    new TextBlock { Text = gesture.Display(ShortcutGesture.IsMac), VerticalAlignment = VerticalAlignment.Center, FontSize = 11 },
                     remove
                 }
             }

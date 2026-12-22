@@ -184,7 +184,7 @@ public sealed class ShortcutDraft
             other.Id != target.Id && !SharedDefault(other, target, gesture)
             && _keys[other.Id].Contains(gesture));
         return existing == null ? null : string.Format(
-            Language.ResourceManager.GetString("keybind_conflict", Language.Culture)!, gesture, existing.Label);
+            Language.ResourceManager.GetString("keybind_conflict", Language.Culture)!, gesture.Display(ShortcutGesture.IsMac), existing.Label);
     }
 
     // WPF shares arrows between a live selection and scrolling, and modified clicks

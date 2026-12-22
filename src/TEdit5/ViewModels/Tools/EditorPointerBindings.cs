@@ -6,8 +6,10 @@ using TEdit5.Services;
 namespace TEdit5.ViewModels.Tools;
 
 /// <summary>Translate configured editor gestures into the logical buttons consumed by DocumentTool.</summary>
-internal sealed class EditorPointerBindings
+internal sealed class EditorPointerBindings(bool mac)
 {
+    public EditorPointerBindings() : this(ShortcutGesture.IsMac) { }
+
     private readonly List<(ShortcutGesture Gesture, string Id)> _bindings = [];
 
     public void Reload(EditorPreferences preferences)
@@ -37,17 +39,18 @@ internal sealed class EditorPointerBindings
 
     private string? ResolveButton(ShortcutPointer pointer, KeyModifiers modifiers, string tool)
     {
-        string? fallback = null;
+        string? fallback = null, command = null;
         foreach (var (gesture, id) in _bindings)
         {
             if (gesture.Pointer != pointer || !Applicable(id, tool)) continue;
             if (gesture.Modifiers == modifiers) return id;
+            if (gesture.ForPlatform(mac).Modifiers == modifiers) command ??= id;
             // Modified clicks have precedence over normal drawing. Unassigned
             // combinations still work as ordinary clicks without injecting a modifier.
             if (gesture.Modifiers == KeyModifiers.None && id is "editor.draw" or "editor.secondary" or "editor.pan")
                 fallback = id;
         }
-        return fallback;
+        return command ?? fallback;
     }
 
     internal (bool Left, bool Right, bool Pan, KeyModifiers Modifiers) Resolve(PointerPointProperties properties,
