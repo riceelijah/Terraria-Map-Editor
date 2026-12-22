@@ -16,7 +16,7 @@ public class MinimapPixelsCustomDrawOp(Rect bounds, World world, bool showBackgr
 {
     private SKImage? _image;
     public Rect Bounds { get; } = bounds;
-    public bool HitTest(Point p) => false;
+    public bool HitTest(Point p) => Bounds.Contains(p);
     public bool Equals(ICustomDrawOperation? other) => false;
     public void Dispose() => _image?.Dispose();
 

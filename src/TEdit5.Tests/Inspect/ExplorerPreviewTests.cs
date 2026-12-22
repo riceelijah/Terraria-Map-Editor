@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using SkiaSharp;
 using TEdit.Terraria;
@@ -62,6 +63,22 @@ public class ExplorerPreviewTests
         Check(preview, first);
         WorldConfiguration.TileProperties.ToArray().ShouldBe(tiles);
         WorldConfiguration.WallProperties.ToArray().ShouldBe(walls);
+    }
+
+    // the minimap only gets real clicks and drags if its drawing is hit testable
+    [Test, TestExecutor<HeadlessExecutor>]
+    public void PointerReachesDrawnMap()
+    {
+        var map = new SkiaMinimapRenderBox { World = ModWorld("Clickable") };
+        var window = new Window { Width = 100, Height = 100, Content = map };
+        window.Show();
+        try
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            window.InputHitTest(new Point(50, 50)).ShouldBeSameAs(map);
+        }
+        finally { window.Close(); }
     }
 
     [Test, TestExecutor<HeadlessExecutor>]
